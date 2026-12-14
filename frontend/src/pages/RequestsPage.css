@@ -1,1 +1,2 @@
+/* Purpose: Styles registration request cards, status labels, and review actions. Called by: Imported by RequestsPage.jsx. */
 .requests-page .page-heading{align-items:center}.request-card{padding:20px}.request-card .request-meta b{color:#43516a}.requests-page .empty-state{padding:45px}

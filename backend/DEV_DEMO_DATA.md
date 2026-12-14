@@ -1,3 +1,5 @@
+<!-- Purpose: Documents the existing TechNova development seed data and its safe local setup. Read before running the original Python demo seeder. -->
+
 # TechNova Solutions demo data (development only)
 
 This seed dataset is fictional. It is for local development and demonstrations only. The seeder requires `APP_ENV=development` or `APP_ENV=local`, a PostgreSQL URL whose host is `localhost`, `127.0.0.1`, or `::1`, and `DEMO_SEED_PASSWORD` with at least 12 characters. Do not run it against a shared or production database.

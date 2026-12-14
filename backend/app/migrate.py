@@ -1,3 +1,7 @@
+"""Purpose: Applies ordered SQL migrations using the shared ledger and PostgreSQL advisory lock.
+
+Called by: Called by FastAPI startup or directly as a Python module.
+"""
 import re
 from pathlib import Path
 from typing import List, Set
@@ -11,6 +15,7 @@ MIGRATIONS_DIRECTORY = BACKEND_DIRECTORY / "migrations"
 ADVISORY_LOCK_ID = 72419031
 
 
+# Does: Converts the configured database URL to the psycopg connection format. Used by run_migrations.
 def _database_url() -> str:
     url = settings.database_url
     if url.startswith("postgres://"):
@@ -18,6 +23,7 @@ def _database_url() -> str:
     return url
 
 
+# Does: Detects migrations already represented by a pre-ledger schema. Used before applying pending migration files.
 def _baseline_existing_schema(connection: psycopg.Connection) -> Set[str]:
     """Record legacy schemas that were installed manually before the ledger existed."""
     result = connection.execute(
@@ -82,6 +88,7 @@ def _baseline_existing_schema(connection: psycopg.Connection) -> Set[str]:
     return adopted
 
 
+# Does: Applies pending SQL migrations while holding a PostgreSQL advisory lock. Called by FastAPI startup and the module command.
 def run_migrations() -> None:
     migration_files = sorted(
         path for path in MIGRATIONS_DIRECTORY.iterdir()
@@ -120,7 +127,8 @@ def run_migrations() -> None:
                 if migration.name in applied:
                     continue
                 source = migration.read_text(encoding="utf-8-sig")
-                sql = re.sub(r"^\s*BEGIN\s*;\s*", "", source, flags=re.IGNORECASE)
+                # Skip optional leading description comments before the migration transaction.
+                sql = re.sub(r"^(?:\s*--[^\r\n]*(?:\r?\n|$))*\s*BEGIN\s*;\s*", "", source, flags=re.IGNORECASE)
                 sql = re.sub(r"\s*COMMIT\s*;\s*$", "", sql, flags=re.IGNORECASE).strip()
                 with connection.transaction():
                     connection.execute(sql)

@@ -1,3 +1,5 @@
+-- Purpose: Forward migration 005_use_mixed_identifier_strategy.
+-- Called by: backend/src/migrate.js or backend/app/migrate.py when the migration is pending.
 BEGIN;
 
 -- Preserve user UUIDs. Replace UUIDs on the other entities with BIGINT

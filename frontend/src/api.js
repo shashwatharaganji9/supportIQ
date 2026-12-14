@@ -1,6 +1,11 @@
+/**
+ * Purpose: Shared fetch helper that sends API requests, attaches the saved JWT, and handles API errors.
+ * Called by: Imported by frontend pages and AuthContext for backend communication.
+ */
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 export const TOKEN_KEY = 'support-iq-token';
 
+/** Does: Sends a fetch request to the configured API, adds the saved JWT when present, parses JSON, and raises readable errors. Used by: Used by login, registration, dashboard, and Admin pages. */
 export async function api(path, options = {}) {
   const headers = { ...(options.headers || {}) };
   const token = localStorage.getItem(TOKEN_KEY);

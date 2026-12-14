@@ -1,3 +1,5 @@
+-- Purpose: Rollback migration 006_registration_approval.
+-- Called by: backend/src/migrate.js or backend/app/migrate.py when the migration is pending.
 BEGIN;
 
 DROP TABLE registration_requests;

@@ -1,3 +1,5 @@
+-- Purpose: Forward migration 008_requester_employee_id.
+-- Called by: backend/src/migrate.js or backend/app/migrate.py when the migration is pending.
 BEGIN;
 
 ALTER TABLE requester_profiles

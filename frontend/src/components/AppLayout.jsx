@@ -1,13 +1,19 @@
+/**
+ * Purpose: Renders the shared sidebar, permission-filtered navigation, top bar, and signed-in identity.
+ * Called by: Wrapped around protected pages by the route guard in App.jsx.
+ */
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
 import './AppLayout.css';
 
 const links = [
+  ['/clients', 'Clients', '◉', 'clients.read'], ['/projects', 'Projects', '▣', 'projects.read'],
   ['/dashboard', 'Overview', '◫', null], ['/roles', 'Roles', '♙', 'roles.read'],
   ['/permissions', 'Permissions', '⌑', 'permissions.read'], ['/users', 'Users', '♧', 'users.read'],
   ['/requests', 'Requests', '◇', 'registration_requests.read']
 ];
 const names = Object.fromEntries(links.map(([path, title]) => [path, title]));
+/** Does: Renders the shared sidebar, top bar, current user identity, and only navigation links the user may access. Used by: Wrapped around protected pages by Protected in App.jsx. */
 export default function AppLayout({ children }) {
   const { session, signOut } = useAuth();
   const location = useLocation();

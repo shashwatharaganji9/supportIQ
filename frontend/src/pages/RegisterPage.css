@@ -1,1 +1,2 @@
-.register-page .auth-aside{background:radial-gradient(ellipse at 10% 85%,#294d76 0,transparent 34%),#132742}.register-page .auth-card{max-height:calc(100vh - 40px);overflow:auto}
+/* Purpose: Styles the public requester registration page and responsive name fields. Called by: Imported by RegisterPage.jsx. */
+.register-page .auth-aside{background:radial-gradient(ellipse at 10% 85%,#294d76 0,transparent 34%),#132742}.register-page .auth-card{max-height:calc(100vh - 40px);overflow:auto}.register-name-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:550px){.register-name-fields{grid-template-columns:1fr}}

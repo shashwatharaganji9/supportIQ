@@ -1,3 +1,5 @@
+-- Purpose: Forward migration 007_organization_management.
+-- Called by: backend/src/migrate.js or backend/app/migrate.py when the migration is pending.
 BEGIN;
 
 ALTER TABLE users ADD COLUMN full_name VARCHAR(120);

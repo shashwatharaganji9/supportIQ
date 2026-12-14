@@ -1,1 +1,2 @@
+/* Purpose: Styles dashboard summary cards and quick links. Called by: Imported by DashboardPage.jsx. */
 .dashboard-page .page-heading{margin-bottom:26px}.quick-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:20px}.quick-links a{border:1px solid #e8edf3;padding:13px 14px;border-radius:8px;text-decoration:none;color:#3d5fa8;font-weight:600;font-size:13px}.quick-links span{float:right}@media(max-width:550px){.quick-links{grid-template-columns:1fr}}

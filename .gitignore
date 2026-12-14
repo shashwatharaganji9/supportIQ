@@ -1,3 +1,5 @@
+# Purpose: Lists generated, local, and secret files Git should leave out of commits.
+# Used by: Used automatically by Git when files are staged or status is checked.
 node_modules/
 dist/
 .angular/

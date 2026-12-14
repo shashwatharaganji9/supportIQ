@@ -1,3 +1,7 @@
+/**
+ * Purpose: Ensures built-in roles, permissions, and configured Admin account exist without replacing an existing account.
+ * Called by: Called during Express server startup by backend/src/server.js.
+ */
 import bcrypt from 'bcryptjs';
 import { query } from '../db.js';
 
@@ -10,6 +14,7 @@ const permissionSeed = [
   ['registration_requests.review', 'Approve or reject account registration requests']
 ];
 
+/** Does: Ensures built-in roles, permissions, and the configured Admin account exist without replacing an existing password. Used by: Called once by server.js before the Express API starts listening. */
 export async function seedDatabase() {
   const adminRole = await query(`
     INSERT INTO roles(name,description,self_service_selectable)

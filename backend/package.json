@@ -1,5 +1,6 @@
 {
   "name": "support-iq-api",
+  "description": "Express API, PostgreSQL migrations, and local server commands for SupportIQ.",
   "version": "1.0.0",
   "private": true,
   "type": "module",

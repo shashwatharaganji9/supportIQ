@@ -1,3 +1,7 @@
+"""Purpose: Creates FastAPI, applies migrations at startup, logs HTTP requests, and mounts health routes.
+
+Called by: Started by backend/app/__main__.py or an ASGI server.
+"""
 import asyncio
 import logging
 import time
@@ -15,6 +19,7 @@ logger = logging.getLogger("supportiq.api")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
 
+# Does: Runs database migrations before the FastAPI service accepts requests. Called by FastAPI's lifespan manager.
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     from app.migrate import run_migrations
@@ -41,6 +46,7 @@ app.add_middleware(
 app.include_router(health_router)
 
 
+# Does: Measures and logs each request and logs unexpected errors. Registered as HTTP middleware for every request.
 @app.middleware("http")
 async def log_requests(request, call_next):
     started_at = time.perf_counter()
@@ -54,6 +60,7 @@ async def log_requests(request, call_next):
     return response
 
 
+# Does: Returns service metadata for GET /. Called by that FastAPI route.
 @app.get("/", response_model=ServiceInfo, tags=["system"])
 def service_info() -> ServiceInfo:
     return ServiceInfo(name="SupportIQ FastAPI", api_docs="/docs")

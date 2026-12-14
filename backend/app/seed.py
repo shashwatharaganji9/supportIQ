@@ -1,4 +1,8 @@
-"""Idempotent, local-only TechNova Solutions demonstration data seeder."""
+"""Seeds the original TechNova local development organization idempotently.
+
+Called by: Run explicitly with python -m app.seed; limited to local development databases.
+
+Idempotent, local-only TechNova Solutions demonstration data seeder."""
 
 import os
 import sys
@@ -112,6 +116,7 @@ PENDING_REQUESTS = [
 ]
 
 
+# Does: Stops seeding unless APP_ENV and the PostgreSQL host indicate local development. Called before seed writes.
 def _check_local_development() -> None:
     if settings.app_env not in {"development", "local"}:
         raise RuntimeError("Demo seeding is disabled. Set APP_ENV=development or local explicitly.")
@@ -125,6 +130,7 @@ def _check_local_development() -> None:
         raise RuntimeError("DEMO_SEED_PASSWORD must be no more than 72 UTF-8 bytes for bcrypt.")
 
 
+# Does: Creates missing built-in roles and permissions and inserts any missing role mappings. Called by seed_demo_data.
 def _ensure_roles_and_permissions(session: Session) -> Tuple[Dict[str, Role], Dict[str, Permission]]:
     roles: Dict[str, Role] = {}
     for role_name, description in ROLE_DESCRIPTIONS.items():
@@ -165,6 +171,7 @@ def _ensure_roles_and_permissions(session: Session) -> Tuple[Dict[str, Role], Di
     return roles, permissions
 
 
+# Does: Creates or verifies the four standard support departments. Called by seed_demo_data.
 def _ensure_departments(session: Session) -> Dict[str, SupportDepartment]:
     departments: Dict[str, SupportDepartment] = {}
     for item in DEPARTMENTS:
@@ -188,6 +195,7 @@ def _ensure_departments(session: Session) -> Dict[str, SupportDepartment]:
     return departments
 
 
+# Does: Finds a matching demo identity or creates it without changing an existing password. Called for each approved demo account.
 def _ensure_user(session: Session, item: dict, role: Role, demo_password: str) -> Tuple[User, bool]:
     email_user = session.scalar(select(User).where(func.lower(User.email) == item["email"].lower()))
     username_user = session.scalar(select(User).where(func.lower(User.username) == item["username"].lower()))
@@ -218,6 +226,7 @@ def _ensure_user(session: Session, item: dict, role: Role, demo_password: str) -
     return user, True
 
 
+# Does: Creates or verifies the profile for a manager, engineer, or requester. Called during account seeding.
 def _ensure_profile(session: Session, model: Type, user: User, employee_id: str = None) -> None:
     profile = session.get(model, user.id)
     if profile is None:
@@ -241,6 +250,7 @@ def _ensure_profile(session: Session, model: Type, user: User, employee_id: str 
         session.flush()
 
 
+# Does: Checks for a conflicting active manager or creates the expected assignment. Called for each manager.
 def _ensure_manager_assignment(
     session: Session, manager: User, department: SupportDepartment, admin: User
 ) -> None:
@@ -271,6 +281,7 @@ def _ensure_manager_assignment(
         session.flush()
 
 
+# Does: Checks for a conflicting team assignment or creates the expected engineer membership. Called for each engineer.
 def _ensure_membership(
     session: Session, engineer: User, department: SupportDepartment, admin: User
 ) -> None:
@@ -295,6 +306,7 @@ def _ensure_membership(
     session.flush()
 
 
+# Does: Adds missing technical skill rows for an engineer. Called for each seeded engineer.
 def _ensure_skills(session: Session, engineer: User, skills: Iterable[Tuple[str, str]]) -> None:
     for skill_name, proficiency in skills:
         existing = session.scalar(
@@ -318,6 +330,7 @@ def _ensure_skills(session: Session, engineer: User, skills: Iterable[Tuple[str,
     session.flush()
 
 
+# Does: Creates a missing pending application and preserves already-reviewed requests. Called for each seeded pending applicant.
 def _ensure_pending_request(
     session: Session, item: dict, requester_role: Role, demo_password: str
 ) -> Tuple[bool, bool]:
@@ -363,6 +376,7 @@ def _ensure_pending_request(
     return True, True
 
 
+# Does: Creates the original TechNova users and organization in a single SQLAlchemy transaction. Called by main.
 def seed_demo_data() -> Dict[str, int]:
     _check_local_development()
     demo_password = os.environ["DEMO_SEED_PASSWORD"]
@@ -415,6 +429,7 @@ def seed_demo_data() -> Dict[str, int]:
     return summary
 
 
+# Does: Runs the TechNova seeder and prints its result or failure. Called by the module entry point.
 def main() -> int:
     try:
         summary = seed_demo_data()

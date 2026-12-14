@@ -1,3 +1,5 @@
+<!-- Purpose: Explains how the numbered PostgreSQL migrations are applied and tracked. Read before creating, applying, or rolling back a migration. -->
+
 # PostgreSQL migrations
 
 Migration files are ordered by their numeric prefix. The backend migration runner applies pending `.up.sql` files in ascending order and records them in the `support_iq_migrations` metadata table. Keep this directory in Git so each environment receives the same schema changes.

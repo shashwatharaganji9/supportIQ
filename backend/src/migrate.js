@@ -1,3 +1,7 @@
+/**
+ * Purpose: Finds unapplied SQL migrations, applies each transactionally, and records it in PostgreSQL.
+ * Called by: Run by npm run db:migrate and automatically before npm run dev or npm start.
+ */
 import 'dotenv/config';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -8,6 +12,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const migrationsDir = path.resolve(here, '../migrations');
 const lockId = 72419031;
 
+/** Does: Takes the database migration lock, applies each missing SQL file in a transaction, and records it in the migration ledger. Used by: Called by this file's command entry and npm startup hooks. */
 async function runMigrations() {
   const client = await pool.connect();
   let locked = false;
@@ -107,7 +112,8 @@ async function runMigrations() {
       // outer transaction under this runner so the schema and ledger commit together.
       const sql = source
         .replace(/^\uFEFF/, '')
-        .replace(/^\s*BEGIN\s*;\s*/i, '')
+        // Allow the required human-readable migration header before BEGIN.
+        .replace(/^(?:\s*--[^\r\n]*(?:\r?\n|$))*\s*BEGIN\s*;\s*/i, '')
         .replace(/\s*COMMIT\s*;\s*$/i, '')
         .trim();
 

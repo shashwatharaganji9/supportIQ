@@ -1,3 +1,7 @@
+"""Purpose: Declares SQLAlchemy models for roles, users, registration, organization, clients, projects, and associations.
+
+Called by: Imported by FastAPI routes, seed scripts, and SQLAlchemy consumers.
+"""
 import uuid
 from datetime import datetime
 from typing import Optional
@@ -59,12 +63,15 @@ class User(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     username: Mapped[str] = mapped_column(String(120), unique=True)
+    first_name: Mapped[Optional[str]] = mapped_column(String(80))
+    last_name: Mapped[Optional[str]] = mapped_column(String(80))
     full_name: Mapped[Optional[str]] = mapped_column(String(120))
     email: Mapped[str] = mapped_column(String(255), unique=True)
     password_hash: Mapped[str] = mapped_column(Text)
     role_id: Mapped[int] = mapped_column(ForeignKey("roles.id", ondelete="RESTRICT"))
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
 class RegistrationRequest(Base):
@@ -72,6 +79,8 @@ class RegistrationRequest(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     username: Mapped[str] = mapped_column(String(120))
+    first_name: Mapped[Optional[str]] = mapped_column(String(80))
+    last_name: Mapped[Optional[str]] = mapped_column(String(80))
     email: Mapped[str] = mapped_column(String(255))
     password_hash: Mapped[Optional[str]] = mapped_column(Text)
     requested_role_id: Mapped[int] = mapped_column(ForeignKey("roles.id", ondelete="RESTRICT"))
@@ -80,6 +89,7 @@ class RegistrationRequest(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     reviewed_by: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    project_id: Mapped[Optional[int]] = mapped_column(ForeignKey("projects.id", ondelete="RESTRICT"))
 
 
 class RequesterProfile(Base):
@@ -172,3 +182,43 @@ class EngineerSkill(Base):
     proficiency: Mapped[str] = mapped_column(String(20), default="Beginner")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class Client(Base):
+    __tablename__ = "clients"
+    __table_args__ = (Index("clients_active_name_idx", "active", "name"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    name: Mapped[str] = mapped_column(String(160), unique=True)
+    client_code: Mapped[str] = mapped_column(String(40), unique=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class Project(Base):
+    __tablename__ = "projects"
+    __table_args__ = (UniqueConstraint("client_id", "name", name="projects_client_name_key"), Index("projects_client_active_idx", "client_id", "active", "name"))
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="RESTRICT"))
+    name: Mapped[str] = mapped_column(String(180))
+    project_code: Mapped[str] = mapped_column(String(50), unique=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class RequesterProject(Base):
+    __tablename__ = "requester_projects"
+    __table_args__ = (
+        UniqueConstraint("requester_user_id", "project_id", name="requester_projects_requester_project_key"),
+        CheckConstraint("status IN ('active', 'inactive')", name="requester_projects_status_check"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    requester_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("requester_profiles.user_id", ondelete="CASCADE"))
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="RESTRICT"))
+    is_primary: Mapped[bool] = mapped_column(Boolean, default=False)
+    assigned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    status: Mapped[str] = mapped_column(String(20), default="active")

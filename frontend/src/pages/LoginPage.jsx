@@ -1,14 +1,20 @@
+/**
+ * Purpose: Collects login credentials, calls the login API, and stores the returned session.
+ * Called by: Rendered for /login by App.jsx when no user session exists.
+ */
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
 import './LoginPage.css';
 
+/** Does: Displays the email/password form and shows sign-in errors. Used by: Rendered at /login when there is no active session. */
 export default function LoginPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const { signIn } = useAuth();
   const navigate = useNavigate();
+  /** Does: Sends the credentials to the login endpoint and stores the returned JWT session through AuthContext. Used by: Called by the sign-in form submit event. */
   async function submit(event) {
     event.preventDefault(); setError(''); setBusy(true);
     const data = new FormData(event.currentTarget);

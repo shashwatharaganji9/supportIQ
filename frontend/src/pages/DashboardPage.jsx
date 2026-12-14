@@ -1,11 +1,17 @@
+/**
+ * Purpose: Shows the signed-in user welcome message and permission-aware workspace summary.
+ * Called by: Rendered for /dashboard by App.jsx.
+ */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
 import './DashboardPage.css';
 
+/** Does: Loads the counts the signed-in user is permitted to see and displays dashboard links. Used by: Rendered at /dashboard by App.jsx. */
 export default function DashboardPage() {
   const { session } = useAuth(); const [stats, setStats] = useState({ users: null, roles: null, requests: null }); const [error, setError] = useState('');
+  // This effect callback requests only the dashboard counts allowed by the signed-in user's permissions.
   useEffect(() => {
     const permissions = session?.permissions || [];
     Promise.all([

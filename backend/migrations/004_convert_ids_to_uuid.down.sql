@@ -1,3 +1,5 @@
+-- Purpose: Rollback migration 004_convert_ids_to_uuid.
+-- Called by: backend/src/migrate.js or backend/app/migrate.py when the migration is pending.
 BEGIN;
 
 -- Roll back to BIGINT identifiers with new sequential values. The UUID values

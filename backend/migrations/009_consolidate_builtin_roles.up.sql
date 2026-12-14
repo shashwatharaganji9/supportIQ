@@ -1,3 +1,5 @@
+-- Purpose: Forward migration 009_consolidate_builtin_roles.
+-- Called by: backend/src/migrate.js or backend/app/migrate.py when the migration is pending.
 BEGIN;
 
 DO $$

@@ -1,3 +1,7 @@
+/**
+ * Purpose: Builds and starts the Express API, mounts route modules, logs requests, and serves the frontend build.
+ * Called by: Started by npm run dev or npm start; npm hooks apply migrations first.
+ */
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
@@ -10,6 +14,8 @@ import roleRoutes from './routes/roles.js';
 import permissionRoutes from './routes/permissions.js';
 import userRoutes from './routes/users.js';
 import registrationRequestRoutes from './routes/registrationRequests.js';
+import clientRoutes from './routes/clients.js';
+import projectRoutes from './routes/projects.js';
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
@@ -20,8 +26,10 @@ app.disable('x-powered-by');
 app.use(cors({ origin: process.env.WEB_ORIGIN || 'http://localhost:4200' }));
 app.use(express.json({ limit: '32kb' }));
 
+// This middleware records request duration and response status for backend-console debugging.
 app.use((req, res, next) => {
   const startedAt = Date.now();
+  // This response callback logs the completed request after Express sends its response.
   res.on('finish', () => {
     const elapsed = Date.now() - startedAt;
     const line = `[http] ${req.method} ${req.path} ${res.statusCode} ${elapsed}ms`;
@@ -32,22 +40,29 @@ app.use((req, res, next) => {
   next();
 });
 
+// This callback answers a simple availability check without requiring authentication.
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 app.use('/api/auth', authRoutes);
 app.use('/api/roles', roleRoutes);
 app.use('/api/permissions', permissionRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/registration-requests', registrationRequestRoutes);
+app.use('/api/clients', clientRoutes);
+app.use('/api/projects', projectRoutes);
 
+// This callback returns a JSON 404 for API paths that have no matching route.
 app.use('/api', (_req, res) => res.status(404).json({ error: 'API route not found.' }));
 app.use(express.static(frontendDirectory));
+// This callback serves the React application for browser routes after API routes are checked.
 app.use((req, res, next) => {
   if (req.method !== 'GET' || req.path.startsWith('/api/')) return next();
+  // This callback passes file-serving failures to Express error handling.
   res.sendFile(path.join(frontendDirectory, 'index.html'), (error) => {
     if (error) next();
   });
 });
 
+// This callback converts database and route exceptions into safe JSON API errors.
 app.use((error, req, res, _next) => {
   const status = error.code === '23505' ? 409
     : ['23503', '22P02', '23514'].includes(error.code) ? 400
@@ -67,9 +82,11 @@ app.use((error, req, res, _next) => {
 });
 
 await seedDatabase();
+// This callback logs the local address once Express has finished binding the port.
 app.listen(port, () => console.info(`[server] API and static app listening at http://localhost:${port}`));
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
+  // This callback closes the database pool cleanly when the process receives a stop signal.
   process.on(signal, async () => {
     console.info(`[server] received ${signal}; closing database pool`);
     await pool.end();

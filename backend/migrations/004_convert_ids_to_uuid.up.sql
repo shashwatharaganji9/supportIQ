@@ -1,3 +1,5 @@
+-- Purpose: Forward migration 004_convert_ids_to_uuid.
+-- Called by: backend/src/migrate.js or backend/app/migrate.py when the migration is pending.
 BEGIN;
 
 -- Build new UUID identifiers and matching references before replacing the

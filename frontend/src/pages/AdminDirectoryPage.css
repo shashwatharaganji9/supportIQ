@@ -1,0 +1,2 @@
+/* Purpose: Styles client and project management forms and page layout. Called by: Imported by AdminDirectoryPage.jsx. */
+.directory-form{margin-bottom:18px}.directory-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:end}.directory-form-grid .form-actions{align-self:end}.directory-page section+section{margin-top:18px}@media(max-width:650px){.directory-form-grid{grid-template-columns:1fr}}

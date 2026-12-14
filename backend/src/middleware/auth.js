@@ -1,7 +1,12 @@
+/**
+ * Purpose: Verifies JWT bearer tokens and enforces database-backed permission checks for Express routes.
+ * Called by: Attached to protected API routers and route handlers.
+ */
 import jwt from 'jsonwebtoken';
 import { query } from '../db.js';
 import { asyncRoute } from '../utils/asyncRoute.js';
 
+/** Does: Verifies the bearer JWT and attaches its user claims to the Express request. Used by: Used before routes that require a signed-in user. */
 export function auth(req, res, next) {
   const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
   if (!token) return res.status(401).json({ error: 'Sign in to continue' });
@@ -13,6 +18,7 @@ export function auth(req, res, next) {
   }
 }
 
+/** Does: Builds middleware that checks whether the signed-in user's role has a requested permission. Used by: Applied to protected endpoints such as user, client, and project management. */
 export function requirePermission(permission) {
   return asyncRoute(async (req, res, next) => {
     const result = await query(`

@@ -1,3 +1,7 @@
+"""Purpose: Loads and validates environment settings including database URL, JWT secret, and API origin.
+
+Called by: Imported by database, migration, and FastAPI startup modules.
+"""
 import os
 from pathlib import Path
 

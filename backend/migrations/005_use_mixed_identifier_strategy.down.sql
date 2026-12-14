@@ -1,3 +1,5 @@
+-- Purpose: Rollback migration 005_use_mixed_identifier_strategy.
+-- Called by: backend/src/migrate.js or backend/app/migrate.py when the migration is pending.
 BEGIN;
 
 -- Return roles, permissions, and role_permissions to UUID keys. New UUIDs are

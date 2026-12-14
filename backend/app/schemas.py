@@ -1,3 +1,7 @@
+"""Purpose: Defines Pydantic response schemas used by FastAPI.
+
+Called by: Imported by FastAPI endpoints to validate and document response shapes.
+"""
 from pydantic import BaseModel
 
 

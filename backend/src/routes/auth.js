@@ -1,3 +1,7 @@
+/**
+ * Purpose: Implements public registration lookups/submission plus login and current-session endpoints.
+ * Called by: Mounted at /api/auth by backend/src/server.js.
+ */
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
@@ -15,6 +19,7 @@ const protectedSelfServicePermissions = [
   'engineer_skills.write'
 ];
 
+// This GET /registration-roles callback handles registration, sign-in, and session lookup; server.js mounts it under /api/auth.
 router.get('/registration-roles', asyncRoute(async (_req, res) => {
   const { rows } = await query(`
     SELECT r.id,r.name FROM roles r
@@ -28,11 +33,27 @@ router.get('/registration-roles', asyncRoute(async (_req, res) => {
   res.json(rows);
 }));
 
+// This GET /clients callback handles registration, sign-in, and session lookup; server.js mounts it under /api/auth.
+router.get('/clients', asyncRoute(async (_req, res) => {
+  res.json((await query('SELECT id,name,client_code AS "clientCode" FROM clients WHERE active=TRUE ORDER BY name')).rows);
+}));
+// This GET /projects callback handles registration, sign-in, and session lookup; server.js mounts it under /api/auth.
+router.get('/projects', asyncRoute(async (req, res) => {
+  const clientId = Number(req.query.clientId);
+  if (!Number.isSafeInteger(clientId)) return res.json([]);
+  res.json((await query(`SELECT id,name,project_code AS "projectCode",client_id AS "clientId"
+    FROM projects WHERE active=TRUE AND client_id=$1 AND EXISTS(SELECT 1 FROM clients c WHERE c.id=projects.client_id AND c.active=TRUE)
+    ORDER BY name`, [clientId])).rows);
+}));
+
+// This POST /register callback handles registration, sign-in, and session lookup; server.js mounts it under /api/auth.
 router.post('/register', asyncRoute(async (req, res) => {
   const username = String(req.body?.username || '').trim();
+  const firstName = String(req.body?.firstName || '').trim();
+  const lastName = String(req.body?.lastName || '').trim();
   const email = String(req.body?.email || '').trim().toLowerCase();
   const password = String(req.body?.password || '');
-  const roleId = String(req.body?.roleId || '');
+  const projectId = Number(req.body?.projectId);
   const reason = String(req.body?.reason || '').trim();
   const usernameLength = Array.from(username).length;
 
@@ -40,6 +61,7 @@ router.post('/register', asyncRoute(async (req, res) => {
     console.warn('[register] rejected username length/content', { usernameLength });
     return res.status(400).json({ error: 'Username must be between 3 and 80 characters.' });
   }
+  if (!firstName || firstName.length > 80 || !lastName || lastName.length > 80) return res.status(400).json({ error: 'First and last name are required (up to 80 characters each).' });
   if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 255) {
     console.warn('[register] rejected invalid email');
     return res.status(400).json({ error: 'Enter a valid email address.' });
@@ -48,27 +70,16 @@ router.post('/register', asyncRoute(async (req, res) => {
     console.warn('[register] rejected password length', { passwordLength: password.length });
     return res.status(400).json({ error: 'Password must be at least 10 characters.' });
   }
-  if (!roleId) {
-    console.warn('[register] rejected request without role');
-    return res.status(400).json({ error: 'Choose a role to request.' });
-  }
+  if (!Number.isSafeInteger(projectId)) return res.status(400).json({ error: 'Choose an active project.' });
   if (reason.length < 10 || reason.length > 1000) {
     console.warn('[register] rejected reason length', { reasonLength: reason.length });
     return res.status(400).json({ error: 'Explain why you need access in 10 to 1000 characters.' });
   }
 
-  const role = await query(`
-    SELECT r.id FROM roles r
-    WHERE r.id=$1 AND r.self_service_selectable=TRUE
-      AND NOT EXISTS (
-        SELECT 1 FROM role_permissions rp JOIN permissions p ON p.id=rp.permission_id
-        WHERE rp.role_id=r.id AND p.key=ANY($2::text[])
-      )
-  `, [roleId, protectedSelfServicePermissions]);
-  if (!role.rowCount) {
-    console.warn('[register] rejected unavailable or restricted role', { roleId });
-    return res.status(400).json({ error: 'That role is not available for self-service requests.' });
-  }
+  const role = await query("SELECT id FROM roles WHERE name='REQUESTER'");
+  const project = await query(`SELECT p.id FROM projects p JOIN clients c ON c.id=p.client_id
+    WHERE p.id=$1 AND p.active=TRUE AND c.active=TRUE`, [projectId]);
+  if (!project.rowCount) return res.status(400).json({ error: 'Choose an active project belonging to an active client.' });
 
   const duplicate = await query(`
     SELECT 1 FROM users WHERE LOWER(email)=LOWER($1) OR LOWER(username)=LOWER($2)
@@ -84,19 +95,23 @@ router.post('/register', asyncRoute(async (req, res) => {
 
   const passwordHash = await bcrypt.hash(password, 12);
   await query(`
-    INSERT INTO registration_requests(username,email,password_hash,requested_role_id,reason)
-    VALUES($1,$2,$3,$4,$5)
-  `, [username, email, passwordHash, roleId, reason]);
-  console.info('[register] request created', { usernameLength, roleId });
+    INSERT INTO registration_requests(username,first_name,last_name,email,password_hash,requested_role_id,reason,project_id)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8)
+  `, [username, firstName, lastName, email, passwordHash, role.rows[0].id, reason, projectId]);
+  console.info('[register] request created', { usernameLength, projectId });
   res.status(201).json({ message: 'Request submitted. You can sign in after an administrator approves it.' });
 }));
 
+// This POST /login callback handles registration, sign-in, and session lookup; server.js mounts it under /api/auth.
 router.post('/login', asyncRoute(async (req, res) => {
   const email = String(req.body?.email || '').trim().toLowerCase();
   const password = String(req.body?.password || '');
   const { rows } = await query(`
-    SELECT u.id,u.username AS name,u.email,u.role_id AS "roleId",r.name AS "roleName",
-      u.active,u.created_at AS "createdAt",u.password_hash
+    SELECT u.id,u.username,u.first_name AS "firstName",u.last_name AS "lastName",
+      COALESCE(NULLIF(u.full_name,''),concat_ws(' ',u.first_name,u.last_name),u.username) AS name,
+      u.email,u.role_id AS "roleId",r.name AS "roleName",u.active,
+      CASE WHEN u.active THEN 'ACTIVE' ELSE 'DISABLED' END AS status,
+      u.created_at AS "createdAt",u.updated_at AS "updatedAt",u.password_hash
     FROM users u JOIN roles r ON r.id=u.role_id WHERE LOWER(u.email)=LOWER($1)
   `, [email]);
   const user = rows[0];
@@ -114,6 +129,7 @@ router.post('/login', asyncRoute(async (req, res) => {
   res.json({ token, user, permissions: permissions.rows.map((p) => p.key) });
 }));
 
+// This GET /me callback handles registration, sign-in, and session lookup; server.js mounts it under /api/auth.
 router.get('/me', auth, asyncRoute(async (req, res) => {
   const { rows } = await query(safeUserQuery + ' WHERE u.id=$1 AND u.active=TRUE', [req.auth.sub]);
   if (!rows[0]) return res.status(401).json({ error: 'Account unavailable.' });

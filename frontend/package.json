@@ -1,5 +1,6 @@
 {
   "name": "support-iq-web",
+  "description": "React and Vite frontend commands and dependencies for SupportIQ.",
   "version": "1.0.0",
   "private": true,
   "type": "module",

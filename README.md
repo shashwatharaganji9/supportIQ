@@ -1,3 +1,5 @@
+<!-- Purpose: Main project guide with setup, startup, and architecture instructions. Read directly by developers before running SupportIQ. -->
+
 # Support IQ
 
 Support IQ is an IT support application with a PostgreSQL database and React frontend written in JSX with page-specific CSS. The existing Node.js/Express API remains in place while the Python/FastAPI service is introduced alongside it.
