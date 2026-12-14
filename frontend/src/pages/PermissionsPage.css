@@ -1,0 +1,1 @@
+.permissions-layout{display:grid;grid-template-columns:minmax(260px,.75fr) minmax(0,1.5fr);gap:18px;align-items:start}.permissions-page code{padding:4px 6px;background:#f1f4f9;border-radius:5px;color:#3f5e9a;font-size:12px}@media(max-width:860px){.permissions-layout{grid-template-columns:1fr}}

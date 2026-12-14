@@ -1,0 +1,174 @@
+import uuid
+from datetime import datetime
+from typing import Optional
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Identity,
+    Index,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.database import Base
+
+
+class Role(Base):
+    __tablename__ = "roles"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    name: Mapped[str] = mapped_column(String(80), unique=True)
+    description: Mapped[str] = mapped_column(Text, default="")
+    self_service_selectable: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Permission(Base):
+    __tablename__ = "permissions"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    key: Mapped[str] = mapped_column(String(120), unique=True)
+    description: Mapped[str] = mapped_column(Text, default="")
+
+
+class RolePermission(Base):
+    __tablename__ = "role_permissions"
+    __table_args__ = (UniqueConstraint("role_id", "permission_id", name="role_permissions_role_id_permission_id_key"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    role_id: Mapped[int] = mapped_column(ForeignKey("roles.id", ondelete="CASCADE"), nullable=False)
+    permission_id: Mapped[int] = mapped_column(ForeignKey("permissions.id", ondelete="CASCADE"), nullable=False)
+
+
+class User(Base):
+    __tablename__ = "users"
+    __table_args__ = (
+        Index("users_email_lower_key", func.lower(text("email")), unique=True),
+        Index("users_username_lower_key", func.lower(text("username")), unique=True),
+        Index("users_role_id_idx", "role_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    username: Mapped[str] = mapped_column(String(120), unique=True)
+    full_name: Mapped[Optional[str]] = mapped_column(String(120))
+    email: Mapped[str] = mapped_column(String(255), unique=True)
+    password_hash: Mapped[str] = mapped_column(Text)
+    role_id: Mapped[int] = mapped_column(ForeignKey("roles.id", ondelete="RESTRICT"))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RegistrationRequest(Base):
+    __tablename__ = "registration_requests"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    username: Mapped[str] = mapped_column(String(120))
+    email: Mapped[str] = mapped_column(String(255))
+    password_hash: Mapped[Optional[str]] = mapped_column(Text)
+    requested_role_id: Mapped[int] = mapped_column(ForeignKey("roles.id", ondelete="RESTRICT"))
+    reason: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    reviewed_by: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class RequesterProfile(Base):
+    __tablename__ = "requester_profiles"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    employee_id: Mapped[Optional[str]] = mapped_column(String(80), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class EngineerProfile(Base):
+    __tablename__ = "engineer_profiles"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    employee_id: Mapped[Optional[str]] = mapped_column(String(80), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class ManagerProfile(Base):
+    __tablename__ = "manager_profiles"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    employee_id: Mapped[Optional[str]] = mapped_column(String(80), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class SupportDepartment(Base):
+    __tablename__ = "support_departments"
+    __table_args__ = (
+        CheckConstraint("department_code ~ '^[A-Z][A-Z0-9_]{1,29}$'", name="support_departments_code_format_check"),
+        Index("support_departments_active_name_idx", "active", "name"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), unique=True)
+    department_code: Mapped[str] = mapped_column(String(30), unique=True)
+    description: Mapped[str] = mapped_column(Text, default="")
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class DepartmentManager(Base):
+    __tablename__ = "department_managers"
+    __table_args__ = (
+        Index("department_managers_one_active_department_idx", "department_id", unique=True, postgresql_where=text("active = TRUE")),
+        Index("department_managers_one_active_manager_idx", "manager_id", unique=True, postgresql_where=text("active = TRUE")),
+        CheckConstraint("(active AND ended_at IS NULL) OR (NOT active AND ended_at IS NOT NULL)", name="department_managers_active_dates_check"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    department_id: Mapped[int] = mapped_column(ForeignKey("support_departments.id", ondelete="RESTRICT"))
+    manager_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("manager_profiles.user_id", ondelete="RESTRICT"))
+    assigned_by: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    assigned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    ended_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+class DepartmentMember(Base):
+    __tablename__ = "department_members"
+    __table_args__ = (
+        Index("department_members_one_active_engineer_idx", "engineer_id", unique=True, postgresql_where=text("active = TRUE")),
+        Index("department_members_active_department_idx", "department_id", postgresql_where=text("active = TRUE")),
+        CheckConstraint("(active AND ended_at IS NULL) OR (NOT active AND ended_at IS NOT NULL)", name="department_members_active_dates_check"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    department_id: Mapped[int] = mapped_column(ForeignKey("support_departments.id", ondelete="RESTRICT"))
+    engineer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("engineer_profiles.user_id", ondelete="RESTRICT"))
+    assigned_by: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    ended_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+class EngineerSkill(Base):
+    __tablename__ = "engineer_skills"
+    __table_args__ = (
+        CheckConstraint("proficiency IN ('Beginner', 'Intermediate', 'Advanced', 'Expert')", name="engineer_skills_proficiency_check"),
+        Index("engineer_skills_engineer_skill_lower_key", "engineer_id", func.lower(text("skill_name")), unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    engineer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("engineer_profiles.user_id", ondelete="CASCADE"))
+    skill_name: Mapped[str] = mapped_column(String(120))
+    proficiency: Mapped[str] = mapped_column(String(20), default="Beginner")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
