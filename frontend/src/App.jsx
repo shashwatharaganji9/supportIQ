@@ -13,6 +13,9 @@ import PermissionsPage from './pages/PermissionsPage';
 import UsersPage from './pages/UsersPage';
 import RequestsPage from './pages/RequestsPage';
 import AdminDirectoryPage from './pages/AdminDirectoryPage';
+import TicketCreatePage from './pages/TicketCreatePage';
+import MyTicketsPage from './pages/MyTicketsPage';
+import TicketDetailPage from './pages/TicketDetailPage';
 
 /** Does: Checks for a signed-in session and required permission. It wraps protected routes so unauthorized users are redirected or shown an access message. Used by: Used by each protected Route declared in App. */
 function Protected({ permission, children }) {
@@ -35,6 +38,9 @@ export default function App() {
     <Route path="/requests" element={<Protected permission="registration_requests.read"><RequestsPage /></Protected>} />
     <Route path="/clients" element={<Protected permission="clients.read"><AdminDirectoryPage kind="clients" /></Protected>} />
     <Route path="/projects" element={<Protected permission="projects.read"><AdminDirectoryPage kind="projects" /></Protected>} />
+    <Route path="/tickets/new" element={<Protected permission="tickets.create"><TicketCreatePage /></Protected>} />
+    <Route path="/my-tickets" element={<Protected permission="tickets.read"><MyTicketsPage /></Protected>} />
+    <Route path="/my-tickets/:ticketNumber" element={<Protected permission="tickets.read"><TicketDetailPage /></Protected>} />
     <Route path="*" element={<Navigate to={loading ? '/login' : session ? '/dashboard' : '/login'} replace />} />
   </Routes>;
 }

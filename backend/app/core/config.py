@@ -22,7 +22,7 @@ class Settings(BaseModel):
 
 settings = Settings(
     database_url=os.getenv("DATABASE_URL", ""),
-    jwt_secret=SecretStr(os.getenv("JWT_SECRET", "development-only-change-this-secret")),
+    jwt_secret=SecretStr(os.getenv("JWT_SECRET", "development-only-secret")),
     web_origin=os.getenv("WEB_ORIGIN", "http://localhost:4200"),
     port=int(os.getenv("FASTAPI_PORT", "8000")),
     app_env=os.getenv("APP_ENV", "production").strip().lower(),

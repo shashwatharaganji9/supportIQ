@@ -7,6 +7,7 @@ import { useAuth } from '../AuthContext';
 import './AppLayout.css';
 
 const links = [
+  ['/my-tickets', 'My Tickets', '▤', 'tickets.read'], ['/tickets/new', 'New Ticket', '+', 'tickets.create'],
   ['/clients', 'Clients', '◉', 'clients.read'], ['/projects', 'Projects', '▣', 'projects.read'],
   ['/dashboard', 'Overview', '◫', null], ['/roles', 'Roles', '♙', 'roles.read'],
   ['/permissions', 'Permissions', '⌑', 'permissions.read'], ['/users', 'Users', '♧', 'users.read'],

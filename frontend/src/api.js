@@ -3,10 +3,11 @@
  * Called by: Imported by frontend pages and AuthContext for backend communication.
  */
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+const FASTAPI_BASE = `${import.meta.env.VITE_FASTAPI_URL || 'http://localhost:8000'}/api`;
 export const TOKEN_KEY = 'support-iq-token';
 
-/** Does: Sends a fetch request to the configured API, adds the saved JWT when present, parses JSON, and raises readable errors. Used by: Used by login, registration, dashboard, and Admin pages. */
-export async function api(path, options = {}) {
+/** Sends a request to one API base and handles JSON, JWT headers, expired sessions, and readable errors. */
+async function sendRequest(base, path, options = {}) {
   const headers = { ...(options.headers || {}) };
   const token = localStorage.getItem(TOKEN_KEY);
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -17,9 +18,9 @@ export async function api(path, options = {}) {
   }
   let response;
   try {
-    response = await fetch(`${API_BASE}${path}`, { ...options, headers, body });
+    response = await fetch(`${base}${path}`, { ...options, headers, body });
   } catch {
-    throw new Error('Cannot reach the API. Check that the backend is running on port 3000.');
+    throw new Error(`Cannot reach the API at ${base}. Check that the matching backend service is running.`);
   }
   if (response.status === 204) return null;
   let data = {};
@@ -29,7 +30,18 @@ export async function api(path, options = {}) {
       localStorage.removeItem(TOKEN_KEY);
       window.dispatchEvent(new Event('supportiq:unauthorized'));
     }
-    throw new Error(data.error || `Request failed (${response.status}).`);
+    const detail = typeof data.detail === 'string' ? data.detail : null;
+    throw new Error(data.error || detail || `Request failed (${response.status}).`);
   }
   return data;
+}
+
+/** Sends requests to the current Express API. Used by existing account, role, and Admin pages. */
+export function api(path, options = {}) {
+  return sendRequest(API_BASE, path, options);
+}
+
+/** Sends ticket requests to FastAPI using the same JWT saved by Express login. Used by ticket pages. */
+export function ticketApi(path, options = {}) {
+  return sendRequest(FASTAPI_BASE, path, options);
 }

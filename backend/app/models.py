@@ -21,6 +21,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -222,3 +223,50 @@ class RequesterProject(Base):
     is_primary: Mapped[bool] = mapped_column(Boolean, default=False)
     assigned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     status: Mapped[str] = mapped_column(String(20), default="active")
+
+
+class Ticket(Base):
+    """Stores a support request and its current lifecycle state."""
+
+    __tablename__ = "tickets"
+    __table_args__ = (
+        CheckConstraint("priority IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')", name="tickets_priority_check"),
+        CheckConstraint("complexity IS NULL OR complexity IN ('LOW', 'MEDIUM', 'HIGH')", name="tickets_complexity_check"),
+        CheckConstraint("status IN ('NOT_STARTED', 'IN_PROGRESS', 'COMPLETED')", name="tickets_status_check"),
+        CheckConstraint("(status = 'COMPLETED' AND completed_at IS NOT NULL) OR (status <> 'COMPLETED' AND completed_at IS NULL)", name="tickets_completed_at_state_check"),
+        Index("tickets_requester_created_idx", "requester_user_id", "created_at"),
+        Index("tickets_department_queue_idx", "support_department_id", "status", "created_at"),
+        Index("tickets_project_created_idx", "project_id", "created_at"),
+        Index("tickets_assigned_engineer_status_idx", "assigned_engineer_id", "status", postgresql_where=text("assigned_engineer_id IS NOT NULL")),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    ticket_number: Mapped[str] = mapped_column(String(32), unique=True, server_default=text("'SUP-' || nextval('support_ticket_number_seq')::text"))
+    title: Mapped[str] = mapped_column(String(180))
+    description: Mapped[str] = mapped_column(Text)
+    requester_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("requester_profiles.user_id", ondelete="RESTRICT"))
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="RESTRICT"))
+    support_department_id: Mapped[int] = mapped_column(ForeignKey("support_departments.id", ondelete="RESTRICT"))
+    category: Mapped[str] = mapped_column(String(80))
+    priority: Mapped[str] = mapped_column(String(10))
+    complexity: Mapped[Optional[str]] = mapped_column(String(10))
+    status: Mapped[str] = mapped_column(String(20), default="NOT_STARTED")
+    assigned_engineer_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("engineer_profiles.user_id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+class TicketHistory(Base):
+    """Stores append-only audit events for a ticket."""
+
+    __tablename__ = "ticket_history"
+    __table_args__ = (Index("ticket_history_ticket_changed_idx", "ticket_id", "changed_at", "id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    ticket_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tickets.id", ondelete="RESTRICT"))
+    changed_by_user_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    change_type: Mapped[str] = mapped_column(String(40))
+    old_value: Mapped[Optional[dict]] = mapped_column(JSONB)
+    new_value: Mapped[Optional[dict]] = mapped_column(JSONB)
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

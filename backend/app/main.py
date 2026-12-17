@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
 from app.routers.health import router as health_router
+from app.routers.tickets import router as tickets_router
 from app.schemas import ServiceInfo
 
 logger = logging.getLogger("supportiq.api")
@@ -44,6 +45,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(health_router)
+app.include_router(tickets_router)
 
 
 # Does: Measures and logs each request and logs unexpected errors. Registered as HTTP middleware for every request.
